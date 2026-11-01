@@ -1,0 +1,295 @@
+import AppKit
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private var statusItem: NSStatusItem!
+    private var settingsWindow: NSWindow?
+    private var aboutWindow: NSWindow?
+    private let store = LauncherStore.shared
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        setupMainMenuForShortcuts()
+
+        NotificationCenter.default.addObserver(forName: .openSettingsRequested, object: nil, queue: .main) { [weak self] _ in
+            self?.openSettingsWindow()
+        }
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.autosaveName = "MenuLauncherMainStatusItem"
+
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+
+        updateStatusBarButton()
+        rebuildMenu(menu)
+
+        store.onConfigChanged = { [weak self] in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.updateStatusBarButton()
+                if let m = self.statusItem.menu {
+                    self.rebuildMenu(m)
+                }
+            }
+        }
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        rebuildMenu(menu)
+    }
+
+    // MARK: - Status Bar Button
+
+    private func updateStatusBarButton() {
+        guard let button = statusItem.button else { return }
+        let sb = store.config.statusBar
+
+        button.image = nil
+        button.title = ""
+
+        switch sb.iconKind {
+        case .sfSymbol:
+            let symName = sb.sfSymbolName.isEmpty ? "square.grid.2x2.fill" : sb.sfSymbolName
+            if let img = NSImage(systemSymbolName: symName, accessibilityDescription: "MenuLauncher") {
+                let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
+                let configured = img.withSymbolConfiguration(config) ?? img
+                configured.isTemplate = true
+                button.image = configured
+            } else {
+                button.title = "❖"
+            }
+
+        case .emoji:
+            button.title = sb.emoji.isEmpty ? "🚀" : sb.emoji
+
+        case .customImage:
+            if !sb.customImagePath.isEmpty,
+               let rawImg = NSImage(contentsOfFile: sb.customImagePath) {
+                let resized = resizeImage(rawImg, to: NSSize(width: 18, height: 18))
+                resized.isTemplate = sb.customImageIsTemplate
+                button.image = resized
+            } else if let fallback = NSImage(systemSymbolName: "square.grid.2x2.fill", accessibilityDescription: nil) {
+                fallback.isTemplate = true
+                button.image = fallback
+            }
+
+        case .none:
+            button.title = "☰"
+        }
+    }
+
+    // MARK: - Build Native NSMenu with Submenus
+
+    private func rebuildMenu(_ menu: NSMenu) {
+        menu.removeAllItems()
+
+        if store.config.groups.isEmpty {
+            let emptyItem = NSMenuItem(title: "Henüz grup yok", action: nil, keyEquivalent: "")
+            emptyItem.isEnabled = false
+            menu.addItem(emptyItem)
+        } else {
+            for group in store.config.groups {
+                let groupTitle = group.name.isEmpty ? "İsimsiz Grup" : group.name
+                let groupItem = NSMenuItem(title: groupTitle, action: nil, keyEquivalent: "")
+
+                // Configure group icon
+                switch group.iconKind {
+                case .sfSymbol:
+                    let sym = group.iconValue.isEmpty ? "folder.fill" : group.iconValue
+                    if let img = NSImage(systemSymbolName: sym, accessibilityDescription: groupTitle) {
+                        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+                        let configured = img.withSymbolConfiguration(config) ?? img
+                        configured.isTemplate = true
+                        groupItem.image = configured
+                    }
+                case .emoji:
+                    let emo = group.iconValue.isEmpty ? "📁" : group.iconValue
+                    groupItem.title = "\(emo)  \(groupTitle)"
+                case .none, .customImage:
+                    break
+                }
+
+                // Create submenu for apps/folders in this group
+                let submenu = NSMenu(title: groupTitle)
+                if group.apps.isEmpty {
+                    let noAppItem = NSMenuItem(title: "Öğe yok (Ayarlar'dan uygulama veya klasör ekleyin)", action: nil, keyEquivalent: "")
+                    noAppItem.isEnabled = false
+                    submenu.addItem(noAppItem)
+                } else {
+                    for app in group.apps {
+                        let appItem = NSMenuItem(
+                            title: app.name,
+                            action: #selector(launchAppAction(_:)),
+                            keyEquivalent: ""
+                        )
+                        appItem.target = self
+                        appItem.representedObject = app.path
+
+                        let icon = NSWorkspace.shared.icon(forFile: app.path)
+                        icon.size = NSSize(width: 18, height: 18)
+                        appItem.image = icon
+
+                        submenu.addItem(appItem)
+                    }
+                }
+
+                groupItem.submenu = submenu
+                menu.addItem(groupItem)
+            }
+        }
+
+        menu.addItem(NSMenuItem.separator())
+
+        let aboutItem = NSMenuItem(
+            title: "MenuLauncher Hakkında",
+            action: #selector(openAboutWindow),
+            keyEquivalent: ""
+        )
+        aboutItem.target = self
+        if let infoImg = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil) {
+            infoImg.isTemplate = true
+            aboutItem.image = infoImg
+        }
+        menu.addItem(aboutItem)
+
+        let settingsItem = NSMenuItem(
+            title: "Düzenle / Ayarlar...",
+            action: #selector(openSettingsWindow),
+            keyEquivalent: ","
+        )
+        settingsItem.target = self
+        if let gearImg = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: nil) {
+            gearImg.isTemplate = true
+            settingsItem.image = gearImg
+        }
+        menu.addItem(settingsItem)
+
+        menu.addItem(NSMenuItem.separator())
+
+        let quitItem = NSMenuItem(
+            title: "Çıkış",
+            action: #selector(quitApp),
+            keyEquivalent: "q"
+        )
+        quitItem.target = self
+        menu.addItem(quitItem)
+    }
+
+    // MARK: - Actions
+
+    @objc private func launchAppAction(_ sender: NSMenuItem) {
+        guard let path = sender.representedObject as? String else { return }
+        let itemURL = URL(fileURLWithPath: path)
+
+        var isDir: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
+        let isAppBundle = itemURL.pathExtension.lowercased() == "app" || NSWorkspace.shared.isFilePackage(atPath: path)
+
+        if exists && isDir.boolValue && !isAppBundle {
+            // Open folder directly in a Finder window and bring Finder to front
+            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: path)
+        } else {
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = true
+            NSWorkspace.shared.openApplication(at: itemURL, configuration: config) { _, error in
+                if error != nil {
+                    DispatchQueue.main.async {
+                        NSWorkspace.shared.open(itemURL)
+                    }
+                }
+            }
+        }
+    }
+
+    @objc func openAboutWindow() {
+        if aboutWindow == nil {
+            let hostingController = NSHostingController(rootView: AboutView(isStandalone: true))
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 420, height: 490),
+                styleMask: [.titled, .closable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "MenuLauncher Hakkında"
+            window.contentViewController = hostingController
+            window.center()
+            window.isReleasedWhenClosed = false
+            aboutWindow = window
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        aboutWindow?.makeKeyAndOrderFront(nil)
+        aboutWindow?.orderFrontRegardless()
+    }
+
+    @objc func openSettingsWindow() {
+        if settingsWindow == nil {
+            let hostingController = NSHostingController(rootView: SettingsView())
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 760, height: 520),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "MenuLauncher — Gruplar ve Ayarlar"
+            window.contentViewController = hostingController
+            window.center()
+            window.isReleasedWhenClosed = false
+            settingsWindow = window
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        settingsWindow?.orderFrontRegardless()
+    }
+
+    @objc private func quitApp() {
+        NSApplication.shared.terminate(nil)
+    }
+
+    // MARK: - Helpers
+
+    private func resizeImage(_ image: NSImage, to targetSize: NSSize) -> NSImage {
+        let newImage = NSImage(size: targetSize)
+        newImage.lockFocus()
+        image.draw(
+            in: NSRect(origin: .zero, size: targetSize),
+            from: NSRect(origin: .zero, size: image.size),
+            operation: .copy,
+            fraction: 1.0
+        )
+        newImage.unlockFocus()
+        return newImage
+    }
+
+    private func setupMainMenuForShortcuts() {
+        let mainMenu = NSMenu()
+
+        let appMenuItem = NSMenuItem()
+        mainMenu.addItem(appMenuItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "MenuLauncher Hakkında", action: #selector(openAboutWindow), keyEquivalent: "")
+        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(withTitle: "Ayarlar...", action: #selector(openSettingsWindow), keyEquivalent: ",")
+        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(withTitle: " Pencereyi Kapat", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        appMenu.addItem(withTitle: "Çıkış", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenuItem.submenu = appMenu
+
+        let editMenuItem = NSMenuItem()
+        mainMenu.addItem(editMenuItem)
+        let editMenu = NSMenu(title: "Düzen")
+        editMenu.addItem(withTitle: "Geri Al", action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: "Yinele", action: Selector(("redo:")), keyEquivalent: "Z")
+        editMenu.addItem(NSMenuItem.separator())
+        editMenu.addItem(withTitle: "Kes", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Kopyala", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Yapıştır", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Tümünü Seç", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenuItem.submenu = editMenu
+
+        NSApp.mainMenu = mainMenu
+    }
+}

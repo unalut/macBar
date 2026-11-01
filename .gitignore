@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Build artifacts
+MenuLauncher.app/
+*.o
+*.app
+
+# Xcode / Swift
+.build/
+DerivedData/
+*.xcuserstate
