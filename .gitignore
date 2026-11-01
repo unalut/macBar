@@ -12,3 +12,6 @@ MenuLauncher.app/
 .build/
 DerivedData/
 *.xcuserstate
+
+# Local development / drafts (ignored from git)
+Suma_Dev/
