@@ -103,6 +103,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         let configured = img.withSymbolConfiguration(config) ?? img
                         configured.isTemplate = true
                         groupItem.image = configured
+                        if #available(macOS 14.0, *) {
+                            groupItem.preferredImageVisibility = .visible
+                        }
                     }
                 case .emoji:
                     let emo = group.iconValue.isEmpty ? "📁" : group.iconValue
@@ -127,9 +130,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         appItem.target = self
                         appItem.representedObject = app.path
 
-                        let icon = NSWorkspace.shared.icon(forFile: app.path)
+                        let rawIcon = NSWorkspace.shared.icon(forFile: app.path)
+                        let icon = (rawIcon.copy() as? NSImage) ?? rawIcon
                         icon.size = NSSize(width: 18, height: 18)
                         appItem.image = icon
+                        if #available(macOS 14.0, *) {
+                            appItem.preferredImageVisibility = .visible
+                        }
 
                         submenu.addItem(appItem)
                     }
@@ -151,6 +158,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let infoImg = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil) {
             infoImg.isTemplate = true
             aboutItem.image = infoImg
+            if #available(macOS 14.0, *) {
+                aboutItem.preferredImageVisibility = .visible
+            }
         }
         menu.addItem(aboutItem)
 
@@ -163,6 +173,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let gearImg = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: nil) {
             gearImg.isTemplate = true
             settingsItem.image = gearImg
+            if #available(macOS 14.0, *) {
+                settingsItem.preferredImageVisibility = .visible
+            }
         }
         menu.addItem(settingsItem)
 

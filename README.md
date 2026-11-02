@@ -82,6 +82,12 @@ MenuLauncher persists user configurations and group definitions in JSON format u
 
 ---
 
+## 📝 Recent Fixes & Notes
+
+- **Menu Icon Visibility on Modern macOS (Apple Silicon / macOS 14+)**: Resolved an issue where group SF Symbols and application icons disappeared (leaving text-only menus) due to AppKit's default `preferredImageVisibility` behavior (`.automatic`). Menu items now explicitly enforce `.visible` image rendering across macOS versions.
+
+---
+
 ## 👨‍💻 Author & Credits
 
 Developed with ❤️ by **Utku Ünal**  
