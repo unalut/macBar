@@ -19,6 +19,9 @@ fi
 
 SOURCE_FILES=(
     Sources/Models.swift
+    Sources/Localization.swift
+    Sources/Translations.swift
+    Sources/Alerts.swift
     Sources/LauncherStore.swift
     Sources/AboutView.swift
     Sources/SettingsView.swift
