@@ -22,6 +22,7 @@ SOURCE_FILES=(
     Sources/Localization.swift
     Sources/Translations.swift
     Sources/Alerts.swift
+    Sources/LoginItemManager.swift
     Sources/LauncherStore.swift
     Sources/AboutView.swift
     Sources/SettingsView.swift
@@ -33,6 +34,7 @@ FRAMEWORKS=(
     -framework AppKit
     -framework SwiftUI
     -framework UniformTypeIdentifiers
+    -framework ServiceManagement
 )
 
 case "${MODE}" in
