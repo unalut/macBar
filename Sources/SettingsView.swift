@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @ObservedObject var store = LauncherStore.shared
     @State private var selectedGroupID: UUID?
+    @State private var launchAtLogin = false
 
     private let popularSymbols = [
         "folder.fill", "bolt.fill", "star.fill", "hammer.fill",
@@ -56,7 +57,7 @@ struct SettingsView: View {
                         .foregroundColor(.secondary)
                     Spacer()
                     Button(action: {
-                        let newID = store.addGroup(name: "Yeni Grup")
+                        let newID = store.addGroup(name: L(.groupsNew))
                         selectedGroupID = newID
                     }) {
                         Label("Yeni Grup", systemImage: "plus")
@@ -132,8 +133,8 @@ struct SettingsView: View {
 
             // Right column: Selected group editor
             if let selID = selectedGroupID,
-               let groupIndex = store.config.groups.firstIndex(where: { $0.id == selID }) {
-                groupDetailEditor(groupIndex: groupIndex)
+               store.group(id: selID) != nil {
+                groupDetailEditor(groupID: selID)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: 12) {
@@ -143,7 +144,7 @@ struct SettingsView: View {
                     Text("Düzenlemek için soldan bir grup seçin veya yeni grup oluşturun.")
                         .foregroundColor(.secondary)
                     Button("Yeni Grup Oluştur") {
-                        selectedGroupID = store.addGroup(name: "Yeni Grup")
+                        selectedGroupID = store.addGroup(name: L(.groupsNew))
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -152,18 +153,10 @@ struct SettingsView: View {
     }
 
     @ViewBuilder
-    private func groupDetailEditor(groupIndex: Int) -> some View {
+    private func groupDetailEditor(groupID: UUID) -> some View {
         let groupBinding = Binding<AppGroup>(
-            get: {
-                guard store.config.groups.indices.contains(groupIndex) else {
-                    return AppGroup(name: "")
-                }
-                return store.config.groups[groupIndex]
-            },
-            set: { newValue in
-                guard store.config.groups.indices.contains(groupIndex) else { return }
-                store.config.groups[groupIndex] = newValue
-            }
+            get: { store.group(id: groupID) ?? AppGroup(name: "") },
+            set: { newValue in store.updateGroup(id: groupID) { $0 = newValue } }
         )
 
         VStack(alignment: .leading, spacing: 16) {
@@ -306,10 +299,7 @@ struct SettingsView: View {
                                 TextField("Uygulama Adı", text: Binding(
                                     get: { app.name },
                                     set: { newName in
-                                        if store.config.groups.indices.contains(groupIndex),
-                                           store.config.groups[groupIndex].apps.indices.contains(appIdx) {
-                                            store.config.groups[groupIndex].apps[appIdx].name = newName
-                                        }
+                                        store.updateItem(groupID: groupID, itemID: app.id) { $0.name = newName }
                                     }
                                 ))
                                 .textFieldStyle(.plain)
@@ -325,7 +315,7 @@ struct SettingsView: View {
                             Spacer()
 
                             Button(action: {
-                                store.moveApp(inGroup: groupBinding.wrappedValue.id, at: appIdx, direction: -1)
+                                store.moveItem(inGroup: groupID, at: appIdx, direction: -1)
                             }) {
                                 Image(systemName: "arrow.up")
                             }
@@ -334,7 +324,7 @@ struct SettingsView: View {
                             .help("Yukarı Taşı")
 
                             Button(action: {
-                                store.moveApp(inGroup: groupBinding.wrappedValue.id, at: appIdx, direction: 1)
+                                store.moveItem(inGroup: groupID, at: appIdx, direction: 1)
                             }) {
                                 Image(systemName: "arrow.down")
                             }
@@ -343,7 +333,7 @@ struct SettingsView: View {
                             .help("Aşağı Taşı")
 
                             Button(role: .destructive, action: {
-                                store.removeApp(fromGroup: groupBinding.wrappedValue.id, appID: app.id)
+                                store.removeItem(fromGroup: groupID, itemID: app.id)
                             }) {
                                 Image(systemName: "trash")
                                     .foregroundColor(.red)
@@ -487,7 +477,7 @@ struct SettingsView: View {
 
                 GroupBox(label: Label("Sistem ve Başlangıç", systemImage: "power")) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Toggle("Bilgisayar açıldığında otomatik başlat (Launch at Login)", isOn: $store.launchAtLogin)
+                        Toggle("Bilgisayar açıldığında otomatik başlat (Launch at Login)", isOn: $launchAtLogin)
 
                         Divider()
 
@@ -538,7 +528,7 @@ struct SettingsView: View {
 
         if panel.runModal() == .OK {
             for url in panel.urls {
-                store.addApp(toGroup: groupID, url: url)
+                store.addFileItem(toGroup: groupID, url: url)
             }
         }
     }
@@ -554,7 +544,7 @@ struct SettingsView: View {
 
         if panel.runModal() == .OK {
             for url in panel.urls {
-                store.addApp(toGroup: groupID, url: url)
+                store.addFileItem(toGroup: groupID, url: url)
             }
         }
     }
@@ -581,7 +571,7 @@ struct SettingsView: View {
                     guard let data = item as? Data,
                           let url = URL(dataRepresentation: data, relativeTo: nil) else { return }
                     DispatchQueue.main.async {
-                        store.addApp(toGroup: groupID, url: url)
+                        store.addFileItem(toGroup: groupID, url: url)
                     }
                 }
             }

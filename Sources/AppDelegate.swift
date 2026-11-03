@@ -40,6 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         rebuildMenu(menu)
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        LauncherStore.shared.saveNow()
+    }
+
     // MARK: - Status Bar Button
 
     private func updateStatusBarButton() {
