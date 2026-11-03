@@ -65,8 +65,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.title = sb.emoji.isEmpty ? "🚀" : sb.emoji
 
         case .customImage:
-            if !sb.customImagePath.isEmpty,
-               let rawImg = NSImage(contentsOfFile: sb.customImagePath) {
+            if !sb.resolvedCustomImagePath.isEmpty,
+               let rawImg = NSImage(contentsOfFile: sb.resolvedCustomImagePath) {
                 let resized = resizeImage(rawImg, to: NSSize(width: 18, height: 18))
                 resized.isTemplate = sb.customImageIsTemplate
                 button.image = resized
