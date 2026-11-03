@@ -69,7 +69,8 @@ final class LauncherStore: ObservableObject {
                 let item = updated.groups[gIdx].apps[aIdx]
                 if item.kind == .application && item.bundleIdentifier == nil {
                     if FileManager.default.fileExists(atPath: item.path) {
-                        if let bid = Bundle(url: URL(fileURLWithPath: item.path))?.bundleIdentifier {
+                        let resolvedURL = URL(fileURLWithPath: item.path).resolvingSymlinksInPath()
+                        if let bid = Bundle(url: URL(fileURLWithPath: item.path))?.bundleIdentifier ?? Bundle(url: resolvedURL)?.bundleIdentifier {
                             updated.groups[gIdx].apps[aIdx].bundleIdentifier = bid
                             changed = true
                         }
@@ -209,14 +210,11 @@ final class LauncherStore: ObservableObject {
         let path = url.path
         let displayName = FileManager.default.displayName(atPath: path)
             .replacingOccurrences(of: ".app", with: "", options: .caseInsensitive)
-        var isDir: ObjCBool = false
-        let isFolder = FileManager.default.fileExists(atPath: path, isDirectory: &isDir) &&
-                       isDir.boolValue &&
-                       !NSWorkspace.shared.isFilePackage(atPath: path)
-        if isFolder {
+        let kind = ItemKind.infer(fromPath: path)
+        if kind == .folder {
             return AppItem(name: displayName, path: path, kind: .folder, bundleIdentifier: nil)
         } else {
-            let bid = Bundle(url: url)?.bundleIdentifier
+            let bid = Bundle(url: url)?.bundleIdentifier ?? Bundle(url: url.resolvingSymlinksInPath())?.bundleIdentifier
             return AppItem(name: displayName, path: path, kind: .application, bundleIdentifier: bid)
         }
     }
@@ -302,17 +300,13 @@ final class LauncherStore: ObservableObject {
         guard let gIdx = config.groups.firstIndex(where: { $0.id == groupID }),
               let iIdx = config.groups[gIdx].apps.firstIndex(where: { $0.id == itemID }) else { return }
         let path = url.path
-        var isDir: ObjCBool = false
-        let isFolder = FileManager.default.fileExists(atPath: path, isDirectory: &isDir) &&
-                       isDir.boolValue &&
-                       !NSWorkspace.shared.isFilePackage(atPath: path)
+        let kind = ItemKind.infer(fromPath: path)
         config.groups[gIdx].apps[iIdx].path = path
-        if isFolder {
-            config.groups[gIdx].apps[iIdx].kind = .folder
+        config.groups[gIdx].apps[iIdx].kind = kind
+        if kind == .folder {
             config.groups[gIdx].apps[iIdx].bundleIdentifier = nil
         } else {
-            config.groups[gIdx].apps[iIdx].kind = .application
-            config.groups[gIdx].apps[iIdx].bundleIdentifier = Bundle(url: url)?.bundleIdentifier
+            config.groups[gIdx].apps[iIdx].bundleIdentifier = Bundle(url: url)?.bundleIdentifier ?? Bundle(url: url.resolvingSymlinksInPath())?.bundleIdentifier
         }
     }
 
