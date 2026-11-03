@@ -103,9 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         let configured = img.withSymbolConfiguration(config) ?? img
                         configured.isTemplate = true
                         groupItem.image = configured
-                        if #available(macOS 14.0, *) {
-                            groupItem.preferredImageVisibility = .visible
-                        }
+                        groupItem.enforceImageVisibility()
                     }
                 case .emoji:
                     let emo = group.iconValue.isEmpty ? "📁" : group.iconValue
@@ -134,9 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         let icon = (rawIcon.copy() as? NSImage) ?? rawIcon
                         icon.size = NSSize(width: 18, height: 18)
                         appItem.image = icon
-                        if #available(macOS 14.0, *) {
-                            appItem.preferredImageVisibility = .visible
-                        }
+                        appItem.enforceImageVisibility()
 
                         submenu.addItem(appItem)
                     }
@@ -158,9 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let infoImg = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil) {
             infoImg.isTemplate = true
             aboutItem.image = infoImg
-            if #available(macOS 14.0, *) {
-                aboutItem.preferredImageVisibility = .visible
-            }
+            aboutItem.enforceImageVisibility()
         }
         menu.addItem(aboutItem)
 
@@ -173,9 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let gearImg = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: nil) {
             gearImg.isTemplate = true
             settingsItem.image = gearImg
-            if #available(macOS 14.0, *) {
-                settingsItem.preferredImageVisibility = .visible
-            }
+            settingsItem.enforceImageVisibility()
         }
         menu.addItem(settingsItem)
 
@@ -304,5 +296,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         editMenuItem.submenu = editMenu
 
         NSApp.mainMenu = mainMenu
+    }
+}
+
+// MARK: - Modern macOS Icon Compatibility
+
+extension NSMenuItem {
+    /// Ensures that the menu item icon is always visible across all macOS versions and architectures.
+    ///
+    /// In modern macOS versions (such as macOS 15+ / macOS 27+), AppKit introduced `preferredImageVisibility`
+    /// (enum NSMenuItemImageVisibility: automatic = 0, visible = 1, hidden = 2) which defaults to `.automatic`
+    /// and may hide icons in certain menu contexts. Setting this property to 1 (`.visible`) guarantees icon display.
+    ///
+    /// To ensure full compatibility across both older and newer SDKs (Intel macOS 14 Sonoma
+    /// through modern Apple Silicon macOS 27+), this uses dynamic Objective-C selector dispatch
+    /// so it compiles seamlessly on any SDK version and executes safely at runtime.
+    func enforceImageVisibility() {
+        let sel = NSSelectorFromString("setPreferredImageVisibility:")
+        if responds(to: sel) {
+            setValue(1, forKey: "preferredImageVisibility")
+        }
     }
 }

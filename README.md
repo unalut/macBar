@@ -82,9 +82,11 @@ MenuLauncher persists user configurations and group definitions in JSON format u
 
 ---
 
-## 📝 Recent Fixes & Notes
+## 📝 Recent Fixes & Compatibility Notes
 
-- **Menu Icon Visibility on Modern macOS (Apple Silicon / macOS 14+)**: Resolved an issue where group SF Symbols and application icons disappeared (leaving text-only menus) due to AppKit's default `preferredImageVisibility` behavior (`.automatic`). Menu items now explicitly enforce `.visible` image rendering across macOS versions.
+- **Universal macOS & Architecture Compatibility (Apple Silicon + Intel)**:
+  - **Menu Icon Visibility**: Resolved an issue where group SF Symbols and application icons could disappear on modern macOS releases (macOS 15/27+) due to AppKit's default `preferredImageVisibility` behavior (`.automatic`). The app now dynamically enforces visible icon rendering at runtime across both modern releases and earlier versions (macOS 14 Sonoma / macOS 13 Ventura) using safe dynamic dispatch, avoiding missing symbol compile-time errors on older SDKs.
+  - **Universal 2 Binary**: `./build.sh` now compiles a Universal Binary supporting both Apple Silicon (`arm64`) and Intel (`x86_64`) out of the box (`./build.sh universal`), with optional flags for single-architecture compilation (`./build.sh arm64` or `./build.sh x86_64`).
 
 ---
 
