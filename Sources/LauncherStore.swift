@@ -46,6 +46,7 @@ final class LauncherStore: ObservableObject {
         }
 
         migrateIfNeeded()
+        repairMovedItems()
     }
 
     private func migrateIfNeeded() {
@@ -228,5 +229,129 @@ final class LauncherStore: ObservableObject {
         guard config.groups[gIdx].apps.indices.contains(index),
               config.groups[gIdx].apps.indices.contains(newIndex) else { return }
         config.groups[gIdx].apps.swapAt(index, newIndex)
+    }
+
+    // MARK: - Missing & Moved Item Detection
+
+    func itemExists(_ item: AppItem) -> Bool {
+        switch item.kind {
+        case .url:
+            return true
+        case .application, .folder:
+            return FileManager.default.fileExists(atPath: item.path)
+        }
+    }
+
+    @discardableResult
+    func repairMovedItems() -> Int {
+        var updated = config
+        var changed = false
+
+        for gIdx in updated.groups.indices {
+            for aIdx in updated.groups[gIdx].apps.indices {
+                let item = updated.groups[gIdx].apps[aIdx]
+                if item.kind == .application && !FileManager.default.fileExists(atPath: item.path) {
+                    if let bid = item.bundleIdentifier,
+                       let newURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bid) {
+                        updated.groups[gIdx].apps[aIdx].path = newURL.path
+                        changed = true
+                    }
+                }
+            }
+        }
+
+        if changed {
+            self.config = updated
+        }
+
+        return missingItemCount()
+    }
+
+    func missingItemCount() -> Int {
+        var count = 0
+        for group in config.groups {
+            for app in group.apps {
+                if !itemExists(app) {
+                    count += 1
+                }
+            }
+        }
+        return count
+    }
+
+    func relocateItem(groupID: UUID, itemID: UUID, to url: URL) {
+        guard let gIdx = config.groups.firstIndex(where: { $0.id == groupID }),
+              let iIdx = config.groups[gIdx].apps.firstIndex(where: { $0.id == itemID }) else { return }
+        let path = url.path
+        var isDir: ObjCBool = false
+        let isFolder = FileManager.default.fileExists(atPath: path, isDirectory: &isDir) &&
+                       isDir.boolValue &&
+                       !NSWorkspace.shared.isFilePackage(atPath: path)
+        config.groups[gIdx].apps[iIdx].path = path
+        if isFolder {
+            config.groups[gIdx].apps[iIdx].kind = .folder
+            config.groups[gIdx].apps[iIdx].bundleIdentifier = nil
+        } else {
+            config.groups[gIdx].apps[iIdx].kind = .application
+            config.groups[gIdx].apps[iIdx].bundleIdentifier = Bundle(url: url)?.bundleIdentifier
+        }
+    }
+
+    func presentLocatePanel(groupID: UUID, itemID: UUID) {
+        guard let group = group(id: groupID),
+              let item = group.apps.first(where: { $0.id == itemID }) else { return }
+        let panel = NSOpenPanel()
+        panel.title = L(.locatePanelTitle, item.name)
+        panel.allowsMultipleSelection = false
+        if item.kind == .folder {
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
+        } else {
+            panel.canChooseDirectories = false
+            panel.canChooseFiles = true
+            panel.allowedContentTypes = [.applicationBundle, .application]
+            panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        if panel.runModal() == .OK, let url = panel.url {
+            relocateItem(groupID: groupID, itemID: itemID, to: url)
+        }
+    }
+}
+
+extension LauncherStore {
+    static func icon(for item: AppItem, size: CGFloat) -> NSImage {
+        if !LauncherStore.shared.itemExists(item) {
+            let config = NSImage.SymbolConfiguration(paletteColors: [.systemOrange])
+            let img = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?
+                .withSymbolConfiguration(config) ?? NSImage()
+            let sized = NSImage(size: NSSize(width: size, height: size))
+            sized.lockFocus()
+            img.draw(in: NSRect(x: 0, y: 0, width: size, height: size))
+            sized.unlockFocus()
+            sized.isTemplate = false
+            return sized
+        }
+
+        switch item.kind {
+        case .url:
+            if let url = URL(string: item.path),
+               let appURL = NSWorkspace.shared.urlForApplication(toOpen: url) {
+                let img = (NSWorkspace.shared.icon(forFile: appURL.path).copy() as? NSImage) ?? NSImage()
+                img.size = NSSize(width: size, height: size)
+                return img
+            }
+            let img = NSImage(systemSymbolName: "globe", accessibilityDescription: nil) ?? NSImage()
+            let sized = NSImage(size: NSSize(width: size, height: size))
+            sized.lockFocus()
+            img.draw(in: NSRect(x: 0, y: 0, width: size, height: size))
+            sized.unlockFocus()
+            return sized
+
+        case .application, .folder:
+            let img = (NSWorkspace.shared.icon(forFile: item.path).copy() as? NSImage) ?? NSImage()
+            img.size = NSSize(width: size, height: size)
+            return img
+        }
     }
 }

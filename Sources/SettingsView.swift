@@ -38,6 +38,7 @@ struct SettingsView: View {
         }
         .frame(minWidth: 740, minHeight: 500)
         .onAppear {
+            store.repairMovedItems()
             if selectedGroupID == nil {
                 selectedGroupID = store.config.groups.first?.id
             }

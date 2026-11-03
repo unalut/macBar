@@ -1,11 +1,21 @@
 import AppKit
 import SwiftUI
 
+final class MenuItemRef: NSObject {
+    let groupID: UUID
+    let itemID: UUID
+    init(groupID: UUID, itemID: UUID) {
+        self.groupID = groupID
+        self.itemID = itemID
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
     private var aboutWindow: NSWindow?
     private let store = LauncherStore.shared
+    private var isMenuOpen = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -30,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.updateStatusBarButton()
-                if let m = self.statusItem.menu {
+                if !self.isMenuOpen, let m = self.statusItem.menu {
                     self.rebuildMenu(m)
                 }
             }
@@ -38,7 +48,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        isMenuOpen = true
+        store.repairMovedItems()
         rebuildMenu(menu)
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        isMenuOpen = false
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -125,17 +141,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     submenu.addItem(noAppItem)
                 } else {
                     for app in group.apps {
+                        let title = store.itemExists(app) ? app.name : "\(app.name) \(L(.menuItemMissingSuffix))"
                         let appItem = NSMenuItem(
-                            title: app.name,
-                            action: #selector(launchAppAction(_:)),
+                            title: title,
+                            action: #selector(launchItemAction(_:)),
                             keyEquivalent: ""
                         )
                         appItem.target = self
-                        appItem.representedObject = app.path
+                        appItem.representedObject = MenuItemRef(groupID: group.id, itemID: app.id)
 
-                        let rawIcon = NSWorkspace.shared.icon(forFile: app.path)
-                        let icon = (rawIcon.copy() as? NSImage) ?? rawIcon
-                        icon.size = NSSize(width: 18, height: 18)
+                        let icon = LauncherStore.icon(for: app, size: 18)
                         appItem.image = icon
                         appItem.enforceImageVisibility()
 
@@ -189,18 +204,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Actions
 
-    @objc private func launchAppAction(_ sender: NSMenuItem) {
-        guard let path = sender.representedObject as? String else { return }
-        let itemURL = URL(fileURLWithPath: path)
+    @objc private func launchItemAction(_ sender: NSMenuItem) {
+        guard let ref = sender.representedObject as? MenuItemRef,
+              let group = store.group(id: ref.groupID),
+              let item = group.apps.first(where: { $0.id == ref.itemID }) else { return }
 
-        var isDir: ObjCBool = false
-        let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
-        let isAppBundle = itemURL.pathExtension.lowercased() == "app" || NSWorkspace.shared.isFilePackage(atPath: path)
+        if !store.itemExists(item) {
+            handleMissingItem(groupID: ref.groupID, item: item)
+            return
+        }
 
-        if exists && isDir.boolValue && !isAppBundle {
-            // Open folder directly in a Finder window and bring Finder to front
-            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: path)
-        } else {
+        switch item.kind {
+        case .url:
+            guard let url = URL(string: item.path),
+                  NSWorkspace.shared.open(url) else {
+                Alerts.info(title: L(.openLinkFailed, item.path), style: .warning)
+                return
+            }
+
+        case .folder:
+            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: item.path)
+
+        case .application:
+            let itemURL = URL(fileURLWithPath: item.path)
             let config = NSWorkspace.OpenConfiguration()
             config.activates = true
             NSWorkspace.shared.openApplication(at: itemURL, configuration: config) { _, error in
@@ -210,6 +236,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     }
                 }
             }
+        }
+    }
+
+    private func handleMissingItem(groupID: UUID, item: AppItem) {
+        let choice = Alerts.choose(
+            title: L(.missingAlertTitle, item.name),
+            message: L(.missingAlertMessage, item.path),
+            buttons: [L(.commonLocate), L(.commonRemoveFromGroup), L(.commonCancel)]
+        )
+        switch choice {
+        case 0:
+            store.presentLocatePanel(groupID: groupID, itemID: item.id)
+        case 1:
+            store.removeItem(fromGroup: groupID, itemID: item.id)
+        default:
+            break
         }
     }
 
