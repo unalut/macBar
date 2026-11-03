@@ -3,9 +3,11 @@ import AppKit
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
+    @ObservedObject private var loc = Localizer.shared
     @ObservedObject var store = LauncherStore.shared
+    @ObservedObject private var login = LoginItemManager.shared
+
     @State private var selectedGroupID: UUID?
-    @State private var launchAtLogin = false
     @State private var linkSheet: LinkSheetContext?
 
     private let popularSymbols = [
@@ -24,17 +26,17 @@ struct SettingsView: View {
         TabView {
             groupsAndAppsTab
                 .tabItem {
-                    Label("Gruplar ve Uygulamalar", systemImage: "folder.badge.gearshape")
+                    Label(L(.tabGroups), systemImage: "folder.badge.gearshape")
                 }
 
             generalSettingsTab
                 .tabItem {
-                    Label("Menü Çubuğu & Genel", systemImage: "menubar.rectangle")
+                    Label(L(.tabGeneral), systemImage: "menubar.rectangle")
                 }
 
             AboutView(isStandalone: false)
                 .tabItem {
-                    Label("Hakkında", systemImage: "info.circle")
+                    Label(L(.tabAbout), systemImage: "info.circle")
                 }
         }
         .frame(minWidth: 740, minHeight: 500)
@@ -60,6 +62,7 @@ struct SettingsView: View {
         }
         .onAppear {
             store.repairMovedItems()
+            login.refresh()
             if selectedGroupID == nil {
                 selectedGroupID = store.config.groups.first?.id
             }
@@ -73,7 +76,7 @@ struct SettingsView: View {
             // Left column: Groups list
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text("GRUPLAR")
+                    Text(L(.groupsHeader))
                         .font(.caption)
                         .fontWeight(.semibold)
                         .foregroundColor(.secondary)
@@ -82,7 +85,7 @@ struct SettingsView: View {
                         let newID = store.addGroup(name: L(.groupsNew))
                         selectedGroupID = newID
                     }) {
-                        Label("Yeni Grup", systemImage: "plus")
+                        Label(L(.groupsNew), systemImage: "plus")
                             .font(.caption)
                     }
                     .buttonStyle(.borderedProminent)
@@ -98,13 +101,13 @@ struct SettingsView: View {
                             groupIconPreview(group: group)
                                 .frame(width: 20, height: 20)
 
-                            Text(group.name.isEmpty ? "İsimsiz Grup" : group.name)
+                            Text(group.name.isEmpty ? L(.groupUnnamed) : group.name)
                                 .fontWeight(.medium)
                                 .lineLimit(1)
 
                             Spacer()
 
-                            Text("\(group.apps.count)")
+                            Text(String(group.apps.count))
                                 .font(.caption2)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -127,13 +130,13 @@ struct SettingsView: View {
                             Image(systemName: "arrow.up")
                         }
                         .disabled(idx == 0)
-                        .help("Grubu Yukarı Taşı")
+                        .help(L(.groupsMoveUp))
 
                         Button(action: { store.moveGroup(at: idx, direction: 1) }) {
                             Image(systemName: "arrow.down")
                         }
                         .disabled(idx >= store.config.groups.count - 1)
-                        .help("Grubu Aşağı Taşı")
+                        .help(L(.groupsMoveDown))
 
                         Spacer()
 
@@ -144,7 +147,7 @@ struct SettingsView: View {
                             Image(systemName: "trash")
                                 .foregroundColor(.red)
                         }
-                        .help("Grubu Sil")
+                        .help(L(.groupsDelete))
                     } else {
                         Spacer()
                     }
@@ -163,9 +166,9 @@ struct SettingsView: View {
                     Image(systemName: "folder.badge.plus")
                         .font(.system(size: 40))
                         .foregroundColor(.secondary)
-                    Text("Düzenlemek için soldan bir grup seçin veya yeni grup oluşturun.")
+                    Text(L(.groupsEmptySelection))
                         .foregroundColor(.secondary)
-                    Button("Yeni Grup Oluştur") {
+                    Button(L(.groupsCreate)) {
                         selectedGroupID = store.addGroup(name: L(.groupsNew))
                     }
                 }
@@ -183,22 +186,22 @@ struct SettingsView: View {
 
         VStack(alignment: .leading, spacing: 16) {
             // Group Header Card
-            GroupBox(label: Label("Grup Ayarları", systemImage: "slider.horizontal.3")) {
+            GroupBox(label: Label(L(.groupSettings), systemImage: "slider.horizontal.3")) {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 12) {
-                        Text("Grup Adı:")
-                            .frame(width: 85, alignment: .trailing)
-                        TextField("Örn: İş Uygulamaları", text: groupBinding.name)
+                        Text(L(.groupNameLabel))
+                            .frame(width: 120, alignment: .trailing)
+                        TextField(L(.groupNamePlaceholder), text: groupBinding.name)
                             .textFieldStyle(.roundedBorder)
                     }
 
                     HStack(spacing: 12) {
-                        Text("Grup İkonu:")
-                            .frame(width: 85, alignment: .trailing)
+                        Text(L(.groupIconLabel))
+                            .frame(width: 120, alignment: .trailing)
                         Picker("", selection: groupBinding.iconKind) {
-                            Text("Sistem İkonu").tag(IconKind.sfSymbol)
-                            Text("Emoji").tag(IconKind.emoji)
-                            Text("İkon Yok").tag(IconKind.none)
+                            Text(L(.iconKindSystem)).tag(IconKind.sfSymbol)
+                            Text(L(.iconKindEmoji)).tag(IconKind.emoji)
+                            Text(L(.iconKindNone)).tag(IconKind.none)
                         }
                         .pickerStyle(.segmented)
                         .frame(width: 280)
@@ -206,8 +209,8 @@ struct SettingsView: View {
 
                     if groupBinding.wrappedValue.iconKind == .sfSymbol {
                         HStack(alignment: .top, spacing: 12) {
-                            Text("İkon Seç:")
-                                .frame(width: 85, alignment: .trailing)
+                            Text(L(.groupPickIcon))
+                                .frame(width: 120, alignment: .trailing)
                             VStack(alignment: .leading, spacing: 8) {
                                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(32), spacing: 6), count: 10), spacing: 6) {
                                     ForEach(popularSymbols, id: \.self) { sym in
@@ -227,7 +230,7 @@ struct SettingsView: View {
                                     }
                                 }
                                 HStack {
-                                    Text("SF Symbol Adı:")
+                                    Text(L(.groupSFSymbolName))
                                         .font(.caption)
                                         .foregroundColor(.secondary)
                                     TextField("folder.fill", text: groupBinding.iconValue)
@@ -238,8 +241,8 @@ struct SettingsView: View {
                         }
                     } else if groupBinding.wrappedValue.iconKind == .emoji {
                         HStack(spacing: 12) {
-                            Text("Emoji Seç:")
-                                .frame(width: 85, alignment: .trailing)
+                            Text(L(.groupPickEmoji))
+                                .frame(width: 120, alignment: .trailing)
                             HStack(spacing: 6) {
                                 ForEach(popularEmojis, id: \.self) { emo in
                                     Button(action: {
@@ -269,7 +272,7 @@ struct SettingsView: View {
 
             // Applications & Folders Section
             HStack(spacing: 8) {
-                Text("Bu Gruptaki Öğeler (\(groupBinding.wrappedValue.apps.count))")
+                Text(L(.itemsHeader, String(groupBinding.wrappedValue.apps.count)))
                     .font(.headline)
                 Spacer()
 
@@ -283,14 +286,14 @@ struct SettingsView: View {
                 Button(action: {
                     pickFolders(forGroup: groupBinding.wrappedValue.id)
                 }) {
-                    Label("Klasör Ekle...", systemImage: "folder.badge.plus")
+                    Label(L(.itemsAddFolder), systemImage: "folder.badge.plus")
                 }
                 .buttonStyle(.bordered)
 
                 Button(action: {
                     pickApplications(forGroup: groupBinding.wrappedValue.id)
                 }) {
-                    Label("Uygulama Ekle...", systemImage: "plus.app.fill")
+                    Label(L(.itemsAddApp), systemImage: "plus.app.fill")
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -300,9 +303,9 @@ struct SettingsView: View {
                     Image(systemName: "app.dashed")
                         .font(.system(size: 34))
                         .foregroundColor(.secondary)
-                    Text("Bu grupta henüz uygulama veya klasör yok.")
+                    Text(L(.itemsEmptyTitle))
                         .fontWeight(.medium)
-                    Text("“Uygulama Ekle...” / “Klasör Ekle...” butonlarına tıklayın veya Finder'dan uygulama ve klasörleri buraya sürükleyip bırakın.")
+                    Text(L(.itemsEmptyHint))
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)
@@ -326,7 +329,7 @@ struct SettingsView: View {
                                 .frame(width: 28, height: 28)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                TextField("Uygulama Adı", text: Binding(
+                                TextField(L(.itemNamePlaceholder), text: Binding(
                                     get: { app.name },
                                     set: { newName in
                                         store.updateItem(groupID: groupID, itemID: app.id) { $0.name = newName }
@@ -335,11 +338,30 @@ struct SettingsView: View {
                                 .textFieldStyle(.plain)
                                 .font(.body.weight(.medium))
 
-                                Text(app.path)
-                                    .font(.caption2)
-                                    .foregroundColor(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
+                                if store.itemExists(app) {
+                                    Text(app.path)
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                } else {
+                                    HStack(spacing: 4) {
+                                        Text(L(.itemNotFound))
+                                            .font(.caption2)
+                                            .foregroundColor(.red)
+                                        let dash = " — "
+                                        Text(dash + app.path)
+                                            .font(.caption2)
+                                            .foregroundColor(.secondary)
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                        Button(L(.commonLocate)) {
+                                            store.presentLocatePanel(groupID: groupID, itemID: app.id)
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .font(.caption2)
+                                    }
+                                }
                             }
 
                             Spacer()
@@ -361,7 +383,7 @@ struct SettingsView: View {
                             }
                             .buttonStyle(.borderless)
                             .disabled(appIdx == 0)
-                            .help("Yukarı Taşı")
+                            .help(L(.itemMoveUp))
 
                             Button(action: {
                                 store.moveItem(inGroup: groupID, at: appIdx, direction: 1)
@@ -370,7 +392,7 @@ struct SettingsView: View {
                             }
                             .buttonStyle(.borderless)
                             .disabled(appIdx >= groupBinding.wrappedValue.apps.count - 1)
-                            .help("Aşağı Taşı")
+                            .help(L(.itemMoveDown))
 
                             Button(role: .destructive, action: {
                                 store.removeItem(fromGroup: groupID, itemID: app.id)
@@ -379,7 +401,7 @@ struct SettingsView: View {
                                     .foregroundColor(.red)
                             }
                             .buttonStyle(.borderless)
-                            .help("Gruptan Çıkar")
+                            .help(L(.commonRemoveFromGroup))
                         }
                         .padding(.vertical, 4)
                     }
@@ -389,7 +411,7 @@ struct SettingsView: View {
                     handleDrop(providers: providers, groupID: groupBinding.wrappedValue.id)
                 }
 
-                Text("İpucu: Öğe adına tıklayarak menüde görünecek adını değiştirebilirsiniz. Finder'dan sürükleyip bırakarak da uygulama veya klasör ekleyebilirsiniz.")
+                Text(L(.itemsTip))
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -397,127 +419,171 @@ struct SettingsView: View {
         .padding(16)
     }
 
-    // MARK: - Tab 2: Status Bar & General Settings
+    // MARK: - Tab 2: General & Menu Bar Settings
 
     private var generalSettingsTab: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                GroupBox(label: Label("Üst Menü Çubuğu İkonu (Status Bar)", systemImage: "sparkles.rectangle.stack")) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Picker("İkon Türü:", selection: $store.config.statusBar.iconKind) {
-                            Text("Sistem İkonu (SF Symbol)").tag(IconKind.sfSymbol)
-                            Text("Emoji / Metin").tag(IconKind.emoji)
-                            Text("Özel Görsel Dosyası (PNG/SVG)").tag(IconKind.customImage)
+            VStack(alignment: .leading, spacing: 18) {
+                // 1. Language Box
+                GroupBox(label: Label(L(.languageBox), systemImage: "globe")) {
+                    HStack(spacing: 12) {
+                        Text(L(.languageLabel))
+                        Picker("", selection: $loc.language) {
+                            ForEach(AppLanguage.allCases) { lang in
+                                Text(lang.displayName).tag(lang)
+                            }
                         }
-                        .pickerStyle(.segmented)
+                        .pickerStyle(.menu)
+                        .frame(width: 260)
+                        Spacer()
+                    }
+                    .padding(10)
+                }
+
+                // 2. Menu Bar Icon Box
+                GroupBox(label: Label(L(.statusBarBox), systemImage: "menubar.rectangle")) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 12) {
+                            Text(L(.statusBarKindLabel))
+                                .frame(width: 120, alignment: .trailing)
+                            Picker("", selection: $store.config.statusBar.iconKind) {
+                                Text(L(.statusBarKindSF)).tag(IconKind.sfSymbol)
+                                Text(L(.statusBarKindEmoji)).tag(IconKind.emoji)
+                                Text(L(.statusBarKindCustom)).tag(IconKind.customImage)
+                            }
+                            .pickerStyle(.segmented)
+                        }
 
                         if store.config.statusBar.iconKind == .sfSymbol {
-                            Text("Hazır Sistem İkonları:")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-
-                            LazyVGrid(columns: Array(repeating: GridItem(.fixed(38), spacing: 8), count: 10), spacing: 8) {
-                                ForEach(popularSymbols, id: \.self) { sym in
-                                    Button(action: {
-                                        store.config.statusBar.sfSymbolName = sym
-                                    }) {
-                                        Image(systemName: sym)
-                                            .font(.system(size: 16))
-                                            .frame(width: 34, height: 34)
-                                            .background(
-                                                store.config.statusBar.sfSymbolName == sym
-                                                    ? Color.accentColor.opacity(0.25)
-                                                    : Color.secondary.opacity(0.1)
-                                            )
-                                            .cornerRadius(8)
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(alignment: .top, spacing: 12) {
+                                    Text(L(.statusBarPresets))
+                                        .frame(width: 120, alignment: .trailing)
+                                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(32), spacing: 6), count: 10), spacing: 6) {
+                                        ForEach(popularSymbols, id: \.self) { sym in
+                                            Button(action: {
+                                                store.config.statusBar.sfSymbolName = sym
+                                            }) {
+                                                Image(systemName: sym)
+                                                    .frame(width: 26, height: 26)
+                                                    .background(
+                                                        store.config.statusBar.sfSymbolName == sym
+                                                            ? Color.accentColor.opacity(0.25)
+                                                            : Color.clear
+                                                    )
+                                                    .cornerRadius(6)
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
                                     }
-                                    .buttonStyle(.plain)
                                 }
-                            }
 
-                            HStack {
-                                Text("Özel SF Symbol Adı:")
-                                TextField("square.grid.2x2.fill", text: $store.config.statusBar.sfSymbolName)
-                                    .textFieldStyle(.roundedBorder)
-                                    .frame(width: 220)
+                                HStack(spacing: 12) {
+                                    Text(L(.statusBarCustomSF))
+                                        .frame(width: 120, alignment: .trailing)
+                                    TextField("square.grid.2x2.fill", text: $store.config.statusBar.sfSymbolName)
+                                        .textFieldStyle(.roundedBorder)
+                                        .frame(width: 220)
+                                }
                             }
                         } else if store.config.statusBar.iconKind == .emoji {
-                            HStack(spacing: 8) {
-                                ForEach(popularEmojis, id: \.self) { emo in
-                                    Button(action: {
-                                        store.config.statusBar.emoji = emo
-                                    }) {
-                                        Text(emo)
-                                            .font(.title2)
-                                            .padding(6)
-                                            .background(
-                                                store.config.statusBar.emoji == emo
-                                                    ? Color.accentColor.opacity(0.25)
-                                                    : Color.secondary.opacity(0.1)
-                                            )
-                                            .cornerRadius(8)
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(spacing: 12) {
+                                    Text(L(.statusBarPresets))
+                                        .frame(width: 120, alignment: .trailing)
+                                    HStack(spacing: 6) {
+                                        ForEach(popularEmojis, id: \.self) { emo in
+                                            Button(action: {
+                                                store.config.statusBar.emoji = emo
+                                            }) {
+                                                Text(emo)
+                                                    .font(.title3)
+                                                    .padding(4)
+                                                    .background(
+                                                        store.config.statusBar.emoji == emo
+                                                            ? Color.accentColor.opacity(0.25)
+                                                            : Color.clear
+                                                    )
+                                                    .cornerRadius(6)
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
                                     }
-                                    .buttonStyle(.plain)
+                                }
+
+                                HStack(spacing: 12) {
+                                    Text(L(.statusBarCustomEmoji))
+                                        .frame(width: 120, alignment: .trailing)
+                                    TextField("🚀", text: $store.config.statusBar.emoji)
+                                        .textFieldStyle(.roundedBorder)
+                                        .frame(width: 60)
                                 }
                             }
-                            HStack {
-                                Text("Özel Emoji veya Kısa Metin:")
-                                TextField("🚀", text: $store.config.statusBar.emoji)
-                                    .textFieldStyle(.roundedBorder)
-                                    .frame(width: 120)
-                            }
                         } else if store.config.statusBar.iconKind == .customImage {
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack {
-                                    TextField("Görsel dosya yolu...", text: $store.config.statusBar.customImagePath)
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack(spacing: 10) {
+                                    TextField(L(.statusBarImagePathPlaceholder), text: $store.config.statusBar.customImagePath)
                                         .textFieldStyle(.roundedBorder)
-                                    Button("Görsel Seç...") {
+                                    Button(L(.statusBarChooseImage)) {
                                         pickCustomStatusBarImage()
                                     }
                                 }
-                                HStack(spacing: 8) {
+
+                                HStack(spacing: 10) {
                                     Button(action: {
-                                        if let path = Bundle.main.path(forResource: "target_menubar_color_light", ofType: "png") {
-                                            store.config.statusBar.customImagePath = path
-                                            store.config.statusBar.customImageIsTemplate = false
-                                        } else {
-                                            let fallback = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                                                .appendingPathComponent("Resources/target_menubar_color_light.png").path
-                                            store.config.statusBar.customImagePath = fallback
-                                            store.config.statusBar.customImageIsTemplate = false
-                                        }
+                                        store.config.statusBar.customImagePath = "bundle:target_menubar_color_light.png"
+                                        store.config.statusBar.customImageIsTemplate = false
                                     }) {
-                                        Label("Hedef (Kırmızı Noktalı)", systemImage: "scope")
-                                            .font(.caption)
+                                        HStack(spacing: 6) {
+                                            Image(systemName: "circle.circle.fill")
+                                                .foregroundColor(.red)
+                                            Text(L(.statusBarPresetTargetColor))
+                                        }
                                     }
-                                    .buttonStyle(.bordered)
 
                                     Button(action: {
-                                        if let path = Bundle.main.path(forResource: "target_menubar_template", ofType: "png") {
-                                            store.config.statusBar.customImagePath = path
-                                            store.config.statusBar.customImageIsTemplate = true
-                                        } else {
-                                            let fallback = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                                                .appendingPathComponent("Resources/target_menubar_template.png").path
-                                            store.config.statusBar.customImagePath = fallback
-                                            store.config.statusBar.customImageIsTemplate = true
-                                        }
+                                        store.config.statusBar.customImagePath = "bundle:target_menubar_template.png"
+                                        store.config.statusBar.customImageIsTemplate = true
                                     }) {
-                                        Label("Hedef (Şablon)", systemImage: "circle.circle")
-                                            .font(.caption)
+                                        HStack(spacing: 6) {
+                                            Image(systemName: "circle.circle")
+                                            Text(L(.statusBarPresetTargetTemplate))
+                                        }
                                     }
-                                    .buttonStyle(.bordered)
                                 }
-                                Toggle("Menü çubuğu açık/koyu temasına otomatik uyarla (Siyah-Beyaz Şablon)", isOn: $store.config.statusBar.customImageIsTemplate)
+
+                                Toggle(L(.statusBarTemplateToggle), isOn: $store.config.statusBar.customImageIsTemplate)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
                             }
                         }
                     }
                     .padding(10)
                 }
 
-                GroupBox(label: Label("Sistem ve Başlangıç", systemImage: "power")) {
+                // 3. System & Startup Box
+                GroupBox(label: Label(L(.systemBox), systemImage: "power")) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Toggle("Bilgisayar açıldığında otomatik başlat (Launch at Login)", isOn: $launchAtLogin)
+                        Toggle(L(.launchAtLoginToggle), isOn: Binding(
+                            get: { login.isEnabled },
+                            set: { v in
+                                if let err = login.setEnabled(v) {
+                                    Alerts.info(title: L(.launchErrorTitle), message: err, style: .warning)
+                                }
+                            }
+                        ))
+
+                        if login.requiresApproval {
+                            HStack(spacing: 8) {
+                                Text(L(.launchRequiresApproval))
+                                    .font(.caption)
+                                    .foregroundColor(.orange)
+                                Button(L(.launchOpenLoginItems)) {
+                                    login.openLoginItemsSettings()
+                                }
+                                .font(.caption)
+                            }
+                        }
 
                         Divider()
 
@@ -526,11 +592,35 @@ struct SettingsView: View {
                                 .foregroundColor(.accentColor)
                                 .font(.title3)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Menü Çubuğunda Sıralamayı Değiştirme İpucu")
+                                Text(L(.tipReorderTitle))
                                     .fontWeight(.semibold)
-                                Text("Klavyenizde ⌘ (Command) tuşuna basılı tutarak üst menü çubuğundaki ikonu fareyle sürükleyip sağdaki durum çubuğu ikonlarının en başına veya istediğiniz sıraya sabitleyebilirsiniz.")
+                                Text(L(.tipReorderBody))
                                     .font(.caption)
                                     .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                    .padding(10)
+                }
+
+                // 4. Backup Box
+                GroupBox(label: Label(L(.backupBox), systemImage: "externaldrive")) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(L(.backupDescription))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+
+                        HStack(spacing: 12) {
+                            Button(action: {
+                                BackupManager.exportBackup(store: store)
+                            }) {
+                                Label(L(.backupExport), systemImage: "square.and.arrow.up")
+                            }
+
+                            Button(action: {
+                                BackupManager.importBackup(store: store)
+                            }) {
+                                Label(L(.backupImport), systemImage: "square.and.arrow.down")
                             }
                         }
                     }
@@ -548,18 +638,21 @@ struct SettingsView: View {
         switch group.iconKind {
         case .sfSymbol:
             Image(systemName: group.iconValue.isEmpty ? "folder.fill" : group.iconValue)
-                .foregroundColor(.accentColor)
+                .font(.system(size: 13))
+                .foregroundColor(.secondary)
         case .emoji:
             Text(group.iconValue.isEmpty ? "📁" : group.iconValue)
+                .font(.system(size: 13))
         case .none, .customImage:
             Image(systemName: "folder")
+                .font(.system(size: 13))
                 .foregroundColor(.secondary)
         }
     }
 
     private func pickApplications(forGroup groupID: UUID) {
         let panel = NSOpenPanel()
-        panel.title = "Gruba Eklenecek Uygulamaları Seçin"
+        panel.title = L(.panelChooseApps)
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
@@ -575,7 +668,7 @@ struct SettingsView: View {
 
     private func pickFolders(forGroup groupID: UUID) {
         let panel = NSOpenPanel()
-        panel.title = "Gruba Eklenecek Klasörleri Seçin"
+        panel.title = L(.panelChooseFolders)
         panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = true
@@ -591,7 +684,7 @@ struct SettingsView: View {
 
     private func pickCustomStatusBarImage() {
         let panel = NSOpenPanel()
-        panel.title = "Menü Çubuğu İkonu Seçin"
+        panel.title = L(.panelChooseMenuBarIcon)
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.canChooseFiles = true

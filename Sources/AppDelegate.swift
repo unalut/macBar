@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Combine
 
 final class MenuItemRef: NSObject {
     let groupID: UUID
@@ -16,11 +17,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var aboutWindow: NSWindow?
     private let store = LauncherStore.shared
     private var isMenuOpen = false
+    private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         LoginItemManager.shared.migrateLegacyLaunchAgent()
-        setupMainMenuForShortcuts()
+        rebuildMainMenu()
+
+        Localizer.shared.$language
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.rebuildMainMenu()
+                if let m = self.statusItem.menu { self.rebuildMenu(m) }
+                self.settingsWindow?.title = L(.windowSettingsTitle)
+                self.aboutWindow?.title = L(.menuAbout)
+            }
+            .store(in: &cancellables)
 
         NotificationCenter.default.addObserver(forName: .openSettingsRequested, object: nil, queue: .main) { [weak self] _ in
             self?.openSettingsWindow()
@@ -107,12 +121,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
 
         if store.config.groups.isEmpty {
-            let emptyItem = NSMenuItem(title: "Henüz grup yok", action: nil, keyEquivalent: "")
+            let emptyItem = NSMenuItem(title: L(.menuNoGroups), action: nil, keyEquivalent: "")
             emptyItem.isEnabled = false
             menu.addItem(emptyItem)
         } else {
             for group in store.config.groups {
-                let groupTitle = group.name.isEmpty ? "İsimsiz Grup" : group.name
+                let groupTitle = group.name.isEmpty ? L(.groupUnnamed) : group.name
                 let groupItem = NSMenuItem(title: groupTitle, action: nil, keyEquivalent: "")
 
                 // Configure group icon
@@ -136,7 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // Create submenu for apps/folders in this group
                 let submenu = NSMenu(title: groupTitle)
                 if group.apps.isEmpty {
-                    let noAppItem = NSMenuItem(title: "Öğe yok (Ayarlar'dan uygulama veya klasör ekleyin)", action: nil, keyEquivalent: "")
+                    let noAppItem = NSMenuItem(title: L(.menuGroupEmpty), action: nil, keyEquivalent: "")
                     noAppItem.isEnabled = false
                     submenu.addItem(noAppItem)
                 } else {
@@ -166,7 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(NSMenuItem.separator())
 
         let aboutItem = NSMenuItem(
-            title: "MenuLauncher Hakkında",
+            title: L(.menuAbout),
             action: #selector(openAboutWindow),
             keyEquivalent: ""
         )
@@ -179,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(aboutItem)
 
         let settingsItem = NSMenuItem(
-            title: "Düzenle / Ayarlar...",
+            title: L(.menuSettings),
             action: #selector(openSettingsWindow),
             keyEquivalent: ","
         )
@@ -194,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(NSMenuItem.separator())
 
         let quitItem = NSMenuItem(
-            title: "Çıkış",
+            title: L(.menuQuit),
             action: #selector(quitApp),
             keyEquivalent: "q"
         )
@@ -257,14 +271,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func openAboutWindow() {
         if aboutWindow == nil {
-            let hostingController = NSHostingController(rootView: AboutView(isStandalone: true))
+            let hostingController = NSHostingController(rootView: AboutView(isStandalone: true, onClose: { [weak self] in
+                self?.aboutWindow?.close()
+            }))
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 420, height: 490),
+                contentRect: NSRect(x: 0, y: 0, width: 420, height: 600),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false
             )
-            window.title = "MenuLauncher Hakkında"
+            window.title = L(.menuAbout)
             window.contentViewController = hostingController
             window.center()
             window.isReleasedWhenClosed = false
@@ -285,7 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 backing: .buffered,
                 defer: false
             )
-            window.title = "MenuLauncher — Gruplar ve Ayarlar"
+            window.title = L(.windowSettingsTitle)
             window.contentViewController = hostingController
             window.center()
             window.isReleasedWhenClosed = false
@@ -316,30 +332,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return newImage
     }
 
-    private func setupMainMenuForShortcuts() {
+    private func rebuildMainMenu() {
         let mainMenu = NSMenu()
 
         let appMenuItem = NSMenuItem()
         mainMenu.addItem(appMenuItem)
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "MenuLauncher Hakkında", action: #selector(openAboutWindow), keyEquivalent: "")
+        appMenu.addItem(withTitle: L(.menuAbout), action: #selector(openAboutWindow), keyEquivalent: "")
         appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(withTitle: "Ayarlar...", action: #selector(openSettingsWindow), keyEquivalent: ",")
+        appMenu.addItem(withTitle: L(.mainMenuSettings), action: #selector(openSettingsWindow), keyEquivalent: ",")
         appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(withTitle: " Pencereyi Kapat", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        appMenu.addItem(withTitle: "Çıkış", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L(.mainMenuCloseWindow), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        appMenu.addItem(withTitle: L(.menuQuit), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
 
         let editMenuItem = NSMenuItem()
         mainMenu.addItem(editMenuItem)
-        let editMenu = NSMenu(title: "Düzen")
-        editMenu.addItem(withTitle: "Geri Al", action: Selector(("undo:")), keyEquivalent: "z")
-        editMenu.addItem(withTitle: "Yinele", action: Selector(("redo:")), keyEquivalent: "Z")
+        let editMenu = NSMenu(title: L(.mainMenuEdit))
+        editMenu.addItem(withTitle: L(.mainMenuUndo), action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: L(.mainMenuRedo), action: Selector(("redo:")), keyEquivalent: "Z")
         editMenu.addItem(NSMenuItem.separator())
-        editMenu.addItem(withTitle: "Kes", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "Kopyala", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "Yapıştır", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "Tümünü Seç", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(withTitle: L(.mainMenuCut), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: L(.mainMenuCopy), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: L(.mainMenuPaste), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: L(.mainMenuSelectAll), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editMenuItem.submenu = editMenu
 
         NSApp.mainMenu = mainMenu
@@ -350,14 +366,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 extension NSMenuItem {
     /// Ensures that the menu item icon is always visible across all macOS versions and architectures.
-    ///
-    /// In modern macOS versions (such as macOS 15+ / macOS 27+), AppKit introduced `preferredImageVisibility`
-    /// (enum NSMenuItemImageVisibility: automatic = 0, visible = 1, hidden = 2) which defaults to `.automatic`
-    /// and may hide icons in certain menu contexts. Setting this property to 1 (`.visible`) guarantees icon display.
-    ///
-    /// To ensure full compatibility across both older and newer SDKs (Intel macOS 14 Sonoma
-    /// through modern Apple Silicon macOS 27+), this uses dynamic Objective-C selector dispatch
-    /// so it compiles seamlessly on any SDK version and executes safely at runtime.
     func enforceImageVisibility() {
         let sel = NSSelectorFromString("setPreferredImageVisibility:")
         if responds(to: sel) {

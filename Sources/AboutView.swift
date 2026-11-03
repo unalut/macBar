@@ -7,13 +7,16 @@ extension Notification.Name {
 
 struct AboutView: View {
     var isStandalone: Bool = false
+    var onClose: (() -> Void)? = nil
+
+    @ObservedObject private var loc = Localizer.shared
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.0"
     }
 
     private var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2"
     }
 
     var body: some View {
@@ -29,7 +32,7 @@ struct AboutView: View {
                         Text("MenuLauncher")
                             .font(.system(size: 22, weight: .bold, design: .rounded))
 
-                        Text("Sürüm \(appVersion) (\(buildNumber))")
+                        Text(L(.aboutVersion, appVersion, buildNumber))
                             .font(.caption)
                             .foregroundColor(.secondary)
                             .padding(.horizontal, 10)
@@ -38,7 +41,7 @@ struct AboutView: View {
                             .clipShape(Capsule())
                     }
 
-                    Text("macOS için pratik ve hızlı menü çubuğu başlatıcısı")
+                    Text(L(.aboutTagline))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)
@@ -50,7 +53,7 @@ struct AboutView: View {
 
                 // MARK: - Key Features
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("ÖNE ÇIKAN ÖZELLİKLER")
+                    Text(L(.aboutFeaturesHeader))
                         .font(.caption)
                         .fontWeight(.semibold)
                         .foregroundColor(.secondary)
@@ -58,29 +61,36 @@ struct AboutView: View {
                     featureRow(
                         icon: "bolt.fill",
                         color: .yellow,
-                        title: "Hızlı ve Hafif Erişim",
-                        description: "Sık kullandığınız uygulamaları ve klasörleri menü çubuğundan tek tıkla açın."
+                        title: L(.aboutFeature1Title),
+                        description: L(.aboutFeature1Desc)
                     )
 
                     featureRow(
                         icon: "folder.fill.badge.gearshape",
                         color: .blue,
-                        title: "Kişiselleştirilebilir Gruplar",
-                        description: "SF Symbols, Emoji veya özel simgelerle çalışma alanlarınızı kolayca kategorize edin."
+                        title: L(.aboutFeature2Title),
+                        description: L(.aboutFeature2Desc)
                     )
 
                     featureRow(
                         icon: "menubar.rectangle",
                         color: .purple,
-                        title: "Menü Çubuğu Entegrasyonu",
-                        description: "⌘ tuşu ile menü çubuğunda istediğiniz sıraya taşıyabilir ve kendi logonuzu ekleyebilirsiniz."
+                        title: L(.aboutFeature3Title),
+                        description: L(.aboutFeature3Desc)
                     )
 
                     featureRow(
                         icon: "sparkles",
                         color: .orange,
-                        title: "Sistem Açılışında Otomatik Başlatma",
-                        description: "Her oturum açılışında arka planda hazır bekler, sistem kaynağını neredeyse sıfır tüketir."
+                        title: L(.aboutFeature4Title),
+                        description: L(.aboutFeature4Desc)
+                    )
+
+                    featureRow(
+                        icon: "arrow.triangle.2.circlepath",
+                        color: .green,
+                        title: L(.aboutFeature5Title),
+                        description: L(.aboutFeature5Desc)
                     )
                 }
                 .padding(14)
@@ -89,13 +99,13 @@ struct AboutView: View {
 
                 // MARK: - App Details & Credits
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("BİLGİ & GELİŞTİRİCİ")
+                    Text(L(.aboutInfoHeader))
                         .font(.caption)
                         .fontWeight(.semibold)
                         .foregroundColor(.secondary)
 
                     HStack {
-                        Text("Geliştirici:")
+                        Text(L(.aboutDeveloper))
                             .foregroundColor(.secondary)
                         Spacer()
                         Text("Utku Ünal")
@@ -106,7 +116,7 @@ struct AboutView: View {
                     Divider()
 
                     HStack {
-                        Text("Firma:")
+                        Text(L(.aboutCompany))
                             .foregroundColor(.secondary)
                         Spacer()
                         HStack(spacing: 6) {
@@ -127,7 +137,7 @@ struct AboutView: View {
                     Divider()
 
                     HStack {
-                        Text("Web Sitesi:")
+                        Text(L(.aboutWebsite))
                             .foregroundColor(.secondary)
                         Spacer()
                         Link(destination: URL(string: "https://www.sumaberlin.de")!) {
@@ -144,7 +154,7 @@ struct AboutView: View {
                     Divider()
 
                     HStack {
-                        Text("Platform:")
+                        Text(L(.aboutPlatform))
                             .foregroundColor(.secondary)
                         Spacer()
                         Text("macOS 13.0+ (Native Swift & SwiftUI)")
@@ -159,14 +169,14 @@ struct AboutView: View {
                 // MARK: - Footer Actions
                 if isStandalone {
                     HStack(spacing: 12) {
-                        Button("Ayarları Aç...") {
+                        Button(L(.aboutOpenSettings)) {
                             NotificationCenter.default.post(name: .openSettingsRequested, object: nil)
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.regular)
 
-                        Button("Kapat") {
-                            NSApp.windows.first(where: { $0.title == "MenuLauncher Hakkında" })?.close()
+                        Button(L(.commonClose)) {
+                            onClose?()
                         }
                         .controlSize(.regular)
                         .keyboardShortcut(.cancelAction)
@@ -174,7 +184,7 @@ struct AboutView: View {
                     .padding(.top, 4)
                 }
 
-                Text("© 2026 SUMA Berlin • Utku Ünal. Tüm hakları saklıdır.")
+                Text(L(.aboutCopyright))
                     .font(.caption2)
                     .foregroundColor(.secondary)
                     .padding(.bottom, 8)
@@ -189,12 +199,6 @@ struct AboutView: View {
     private var sumaLogoImage: NSImage? {
         if let path = Bundle.main.path(forResource: "suma_berlin_logo", ofType: "png"),
            let img = NSImage(contentsOfFile: path) {
-            img.isTemplate = true
-            return img
-        }
-        let fallbackPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Resources/suma_berlin_logo.png").path
-        if let img = NSImage(contentsOfFile: fallbackPath) {
             img.isTemplate = true
             return img
         }
