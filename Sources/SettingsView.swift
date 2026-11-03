@@ -6,6 +6,7 @@ struct SettingsView: View {
     @ObservedObject var store = LauncherStore.shared
     @State private var selectedGroupID: UUID?
     @State private var launchAtLogin = false
+    @State private var linkSheet: LinkSheetContext?
 
     private let popularSymbols = [
         "folder.fill", "bolt.fill", "star.fill", "hammer.fill",
@@ -37,6 +38,26 @@ struct SettingsView: View {
                 }
         }
         .frame(minWidth: 740, minHeight: 500)
+        .sheet(item: $linkSheet) { ctx in
+            LinkItemSheet(
+                context: ctx,
+                onSave: { context, url in
+                    if let itemID = context.itemID {
+                        store.updateItem(groupID: context.groupID, itemID: itemID) { item in
+                            let trimmed = context.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                            item.name = trimmed.isEmpty ? LinkValidator.defaultName(for: url) : trimmed
+                            item.path = url.absoluteString
+                        }
+                    } else {
+                        store.addLinkItem(toGroup: context.groupID, name: context.name, url: url)
+                    }
+                    linkSheet = nil
+                },
+                onCancel: {
+                    linkSheet = nil
+                }
+            )
+        }
         .onAppear {
             store.repairMovedItems()
             if selectedGroupID == nil {
@@ -251,6 +272,14 @@ struct SettingsView: View {
                 Text("Bu Gruptaki Öğeler (\(groupBinding.wrappedValue.apps.count))")
                     .font(.headline)
                 Spacer()
+
+                Button(action: {
+                    linkSheet = LinkSheetContext(groupID: groupID, itemID: nil, name: "", urlString: "")
+                }) {
+                    Label(L(.itemsAddLink), systemImage: "link.badge.plus")
+                }
+                .buttonStyle(.bordered)
+
                 Button(action: {
                     pickFolders(forGroup: groupBinding.wrappedValue.id)
                 }) {
@@ -292,7 +321,7 @@ struct SettingsView: View {
                 List {
                     ForEach(Array(groupBinding.wrappedValue.apps.enumerated()), id: \.element.id) { appIdx, app in
                         HStack(spacing: 10) {
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
+                            Image(nsImage: LauncherStore.icon(for: app, size: 28))
                                 .resizable()
                                 .frame(width: 28, height: 28)
 
@@ -314,6 +343,16 @@ struct SettingsView: View {
                             }
 
                             Spacer()
+
+                            if app.kind == .url {
+                                Button(action: {
+                                    linkSheet = LinkSheetContext(groupID: groupID, itemID: app.id, name: app.name, urlString: app.path)
+                                }) {
+                                    Image(systemName: "pencil")
+                                }
+                                .buttonStyle(.borderless)
+                                .help(L(.itemEditLink))
+                            }
 
                             Button(action: {
                                 store.moveItem(inGroup: groupID, at: appIdx, direction: -1)
