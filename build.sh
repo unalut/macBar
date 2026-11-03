@@ -2,6 +2,8 @@
 set -euo pipefail
 
 APP_NAME="MenuLauncher"
+APP_VERSION="2.0.0"
+BUILD_NUMBER="2"
 APP_BUNDLE="${APP_NAME}.app"
 CONTENTS_DIR="${APP_BUNDLE}/Contents"
 MACOS_DIR="${CONTENTS_DIR}/MacOS"
@@ -72,6 +74,8 @@ cat > "${CONTENTS_DIR}/Info.plist" <<EOF
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
     <key>CFBundleExecutable</key>
     <string>${APP_NAME}</string>
     <key>CFBundleIdentifier</key>
@@ -85,19 +89,21 @@ cat > "${CONTENTS_DIR}/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>${APP_VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>${BUILD_NUMBER}</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>© 2026 SUMA Berlin • Utku Ünal</string>
 </dict>
 </plist>
 EOF
 
 codesign --force --deep --sign - "${APP_BUNDLE}"
 
-echo "✅ ${APP_BUNDLE} (${MODE}) başarıyla oluşturuldu!"
+echo "✅ ${APP_BUNDLE} (${MODE}) built successfully!"

@@ -1,6 +1,6 @@
 # MenuLauncher (macBar)
 
-A sleek, lightweight, and customizable macOS menu bar application designed to organize and quickly launch your favorite apps, folders, and developer tools right from the top menu bar.
+A sleek, lightweight, and customizable macOS menu bar application designed to organize and quickly launch your favorite apps, folders, links, and developer tools right from the top menu bar.
 
 Built natively in Swift with SwiftUI & AppKit — no external dependencies, zero bloat, and near-zero background resource consumption.
 
@@ -19,7 +19,7 @@ Built natively in Swift with SwiftUI & AppKit — no external dependencies, zero
 <p align="center">
   <img src="screenshots/settings-preview.png" alt="MenuLauncher Settings Window" width="750">
   <br>
-  <em>Intuitive configuration window for organizing groups, icons, apps, and folders</em>
+  <em>Intuitive configuration window for organizing groups, icons, apps, folders, and links</em>
 </p>
 
 ---
@@ -28,8 +28,12 @@ Built natively in Swift with SwiftUI & AppKit — no external dependencies, zero
 
 - **⚡ Fast & Lightweight**: Lives discreetly in your menu bar (`LSUIElement`), responding instantly without docking or cluttering your screen.
 - **📂 Categorized Workspaces**: Group your tools into logical categories (e.g. *Quick Access*, *Development*, *AI Tools*, *Office*, etc.).
+- **🌐 Web Links & URLs**: Add web links and bookmarks alongside applications and folders, with default browser icon integration.
+- **🌍 Multi-Language Support**: Fully localized in **English**, **Türkçe**, and **Deutsch**, with instantaneous in-app language switching.
+- **🔍 Missing & Moved Item Detection**: Automatically repairs paths when applications are moved, and offers single-click "Locate" or "Remove" options for missing items.
+- **💾 JSON Backup & Restore**: Export your entire setup as a timestamped JSON file and restore it on any Mac at any time.
 - **🎨 Rich Icon Options**:
-  - **SF Symbols**: Choose from built-in curated Apple SF Symbols or type any custom symbol name.
+  - **SF Symbols**: Choose from curated Apple SF Symbols or type any custom symbol name.
   - **Emojis**: Pick any emoji to visually distinguish categories.
   - **Custom Images & Logos**: Support for custom image files (with monochrome template mode or full-color rendering).
 - **🖱️ Drag & Drop Support**: Add applications and directories by dragging them directly from Finder into the settings window.
@@ -37,7 +41,7 @@ Built natively in Swift with SwiftUI & AppKit — no external dependencies, zero
 - **🎯 Menu Bar Customization**:
   - Set your preferred menu bar icon (SF Symbol, Emoji, or custom icon).
   - Native status bar persistence: hold `⌘ (Command)` and drag to reorder its position among other menu bar icons.
-- **🚀 Launch at Login**: Option to automatically start MenuLauncher upon system login via modern macOS `SMAppService`.
+- **🚀 Launch at Login**: Option to automatically start MenuLauncher upon system login via macOS `SMAppService`.
 - **⌨️ Keyboard Shortcuts**:
   - `⌘ ,` Open Settings & Groups window
   - `⌘ Q` Quit MenuLauncher
@@ -47,8 +51,8 @@ Built natively in Swift with SwiftUI & AppKit — no external dependencies, zero
 ## 🛠️ System Requirements
 
 - **macOS**: 13.0 (macOS Ventura) or later
-- **Architecture**: Apple Silicon (M1/M2/M3/M4) & Intel x86_64
-- **Dependencies**: None (Uses native macOS frameworks: AppKit, SwiftUI, UniformTypeIdentifiers)
+- **Architecture**: Universal 2 Binary (Apple Silicon `arm64` & Intel `x86_64`)
+- **Dependencies**: None (Uses native macOS frameworks: AppKit, SwiftUI, UniformTypeIdentifiers, ServiceManagement)
 
 ---
 
@@ -61,8 +65,11 @@ You can compile and build `MenuLauncher.app` directly from source with the provi
 git clone git@github.com:unalut/macBar.git
 cd macBar
 
-# Compile and package the app
+# Compile and package the Universal binary
 ./build.sh
+
+# Or compile for native host architecture
+./build.sh native
 
 # Launch MenuLauncher
 open MenuLauncher.app
@@ -82,11 +89,9 @@ MenuLauncher persists user configurations and group definitions in JSON format u
 
 ---
 
-## 📝 Recent Fixes & Compatibility Notes
+## 📝 Changelog
 
-- **Universal macOS & Architecture Compatibility (Apple Silicon + Intel)**:
-  - **Menu Icon Visibility**: Resolved an issue where group SF Symbols and application icons could disappear on modern macOS releases (macOS 15/27+) due to AppKit's default `preferredImageVisibility` behavior (`.automatic`). The app now dynamically enforces visible icon rendering at runtime across both modern releases and earlier versions (macOS 14 Sonoma / macOS 13 Ventura) using safe dynamic dispatch, avoiding missing symbol compile-time errors on older SDKs.
-  - **Universal 2 Binary**: `./build.sh` now compiles a Universal Binary supporting both Apple Silicon (`arm64`) and Intel (`x86_64`) out of the box (`./build.sh universal`), with optional flags for single-architecture compilation (`./build.sh arm64` or `./build.sh x86_64`).
+See [CHANGELOG.md](CHANGELOG.md) for full version history and release notes.
 
 ---
 
