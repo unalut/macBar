@@ -36,9 +36,11 @@ final class LauncherStore: ObservableObject {
                 df.dateFormat = "yyyyMMdd-HHmmss"
                 let timestamp = df.string(from: Date())
                 let corruptURL = folder.appendingPathComponent("config.corrupt-\(timestamp).json")
-                try? FileManager.default.moveItem(at: fileURL, to: corruptURL)
+                let moved = (try? FileManager.default.moveItem(at: fileURL, to: corruptURL)) != nil
                 self.config = Self.defaultConfig()
-                self.saveNow()
+                if moved {
+                    self.saveNow()
+                }
             }
         } else {
             self.config = Self.defaultConfig()
@@ -359,6 +361,7 @@ extension LauncherStore {
             sized.lockFocus()
             img.draw(in: NSRect(x: 0, y: 0, width: size, height: size))
             sized.unlockFocus()
+            sized.isTemplate = true
             return sized
 
         case .application, .folder:

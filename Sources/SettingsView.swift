@@ -39,7 +39,7 @@ struct SettingsView: View {
                     Label(L(.tabAbout), systemImage: "info.circle")
                 }
         }
-        .frame(minWidth: 740, minHeight: 500)
+        .frame(minWidth: 960, minHeight: 600)
         .sheet(item: $linkSheet) { ctx in
             LinkItemSheet(
                 context: ctx,
@@ -154,13 +154,13 @@ struct SettingsView: View {
                 }
                 .padding(10)
             }
-            .frame(minWidth: 220, idealWidth: 240, maxWidth: 280)
+            .frame(minWidth: 230, idealWidth: 250, maxWidth: 300)
 
             // Right column: Selected group editor
             if let selID = selectedGroupID,
                store.group(id: selID) != nil {
                 groupDetailEditor(groupID: selID)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: 12) {
                     Image(systemName: "folder.badge.plus")
@@ -172,7 +172,7 @@ struct SettingsView: View {
                         selectedGroupID = store.addGroup(name: L(.groupsNew))
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }

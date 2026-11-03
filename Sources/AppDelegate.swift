@@ -295,14 +295,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func openSettingsWindow() {
         if settingsWindow == nil {
             let hostingController = NSHostingController(rootView: SettingsView())
+            // Let SwiftUI's minimum content size drive the window's minimum size,
+            // so the content can never be clipped on the left/right (e.g. longer German labels).
+            hostingController.sizingOptions = [.minSize]
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 760, height: 520),
+                contentRect: NSRect(x: 0, y: 0, width: 1040, height: 660),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered,
                 defer: false
             )
             window.title = L(.windowSettingsTitle)
             window.contentViewController = hostingController
+            // Assigning contentViewController may shrink the window; restore a roomy default size.
+            let fitting = hostingController.view.fittingSize
+            window.setContentSize(NSSize(width: max(1040, fitting.width), height: max(660, fitting.height)))
             window.center()
             window.isReleasedWhenClosed = false
             settingsWindow = window
