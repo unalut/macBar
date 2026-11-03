@@ -24,6 +24,7 @@ SOURCE_FILES=(
     Sources/Alerts.swift
     Sources/LoginItemManager.swift
     Sources/LauncherStore.swift
+    Sources/BackupManager.swift
     Sources/LinkItemSheet.swift
     Sources/AboutView.swift
     Sources/SettingsView.swift

@@ -149,6 +149,25 @@ final class LauncherStore: ObservableObject {
         }
     }
 
+    /// Writes a safety copy of the current config, then replaces it.
+    func replaceConfig(_ newConfig: LauncherConfig) {
+        saveNow()
+        let df = DateFormatter()
+        df.dateFormat = "yyyyMMdd-HHmmss"
+        let timestamp = df.string(from: Date())
+        let safetyURL = folderURL.appendingPathComponent("config.before-import-\(timestamp).json")
+        do {
+            if FileManager.default.fileExists(atPath: fileURL.path) {
+                try FileManager.default.copyItem(at: fileURL, to: safetyURL)
+            }
+        } catch {
+            NSLog("MenuLauncher: failed to create safety copy before import: \(error)")
+        }
+        config = newConfig
+        migrateIfNeeded()
+        saveNow()
+    }
+
     // MARK: - Group Management
 
     func group(id: UUID) -> AppGroup? {
