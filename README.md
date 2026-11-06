@@ -1,6 +1,19 @@
 # MenuLauncher (macBar)
 
-A sleek, lightweight, and customizable macOS menu bar application designed to organize and quickly launch your favorite apps, folders, links, and developer tools right from the top menu bar.
+<p align="center">
+  <a href="https://github.com/unalut/macBar/releases/latest">
+    <img src="https://img.shields.io/github/v/release/unalut/macBar?style=flat-square&color=blue" alt="Latest Release">
+  </a>
+  <img src="https://img.shields.io/badge/macOS-13.0%2B-black?style=flat-square&logo=apple" alt="macOS 13.0+">
+  <img src="https://img.shields.io/badge/Architecture-Universal%20(Apple%20Silicon%20%26%20Intel)-success?style=flat-square" alt="Universal Binary">
+  <img src="https://img.shields.io/badge/Swift-5.10-orange?style=flat-square&logo=swift" alt="Swift 5.10">
+  <img src="https://img.shields.io/badge/Languages-EN%20%7C%20TR%20%7C%20DE-purple?style=flat-square" alt="Languages: EN | TR | DE">
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-GPLv3-blue?style=flat-square" alt="GPLv3 License">
+  </a>
+</p>
+
+A sleek, lightweight, and customizable macOS menu bar application designed to organize and quickly launch your favorite apps, folders, web links, and developer tools right from the top menu bar.
 
 Built natively in Swift with SwiftUI & AppKit — no external dependencies, zero bloat, and near-zero background resource consumption.
 
@@ -9,17 +22,17 @@ Built natively in Swift with SwiftUI & AppKit — no external dependencies, zero
 ## 📸 Screenshots
 
 <p align="center">
-  <img src="screenshots/menubar-preview.png" alt="MenuLauncher Menu Preview" width="480">
+  <img src="screenshots/menubar-preview.png" alt="MenuLauncher Menu Preview" width="520">
   <br>
-  <em>Quick access menu with organized categories and direct application shortcuts</em>
+  <em>Quick access menu with organized categories and direct application, folder, and link shortcuts</em>
 </p>
 
 <br>
 
 <p align="center">
-  <img src="screenshots/settings-preview.png" alt="MenuLauncher Settings Window" width="750">
+  <img src="screenshots/settings-preview.png" alt="MenuLauncher Settings Window" width="820">
   <br>
-  <em>Intuitive configuration window for organizing groups, icons, apps, folders, and links</em>
+  <em>Intuitive configuration window for organizing groups, icons, apps, folders, and web links</em>
 </p>
 
 ---
@@ -27,11 +40,11 @@ Built natively in Swift with SwiftUI & AppKit — no external dependencies, zero
 ## ✨ Features
 
 - **⚡ Fast & Lightweight**: Lives discreetly in your menu bar (`LSUIElement`), responding instantly without docking or cluttering your screen.
-- **📂 Categorized Workspaces**: Group your tools into logical categories (e.g. *Quick Access*, *Development*, *AI Tools*, *Office*, etc.).
+- **📂 Categorized Workspaces**: Group your tools into logical categories (e.g. *Quick Links*, *AI*, *Development*, *Obsidian*, etc.).
 - **🌐 Web Links & URLs**: Add web links and bookmarks alongside applications and folders, with default browser icon integration.
-- **🌍 Multi-Language Support**: Fully localized in **English**, **Türkçe**, and **Deutsch**, with instantaneous in-app language switching.
-- **🔍 Missing & Moved Item Detection**: Automatically repairs paths when applications are moved, and offers single-click "Locate" or "Remove" options for missing items.
-- **💾 JSON Backup & Restore**: Export your entire setup as a timestamped JSON file and restore it on any Mac at any time.
+- **🌍 Multi-Language Support**: Fully localized in **English**, **Türkçe**, and **Deutsch**, with instantaneous in-app language switching (no restart required).
+- **🔍 Missing & Moved Item Detection**: Automatically repairs paths when applications are moved via bundle identifiers, and offers single-click **"Locate…"** or **"Remove"** options for missing items.
+- **💾 JSON Backup & Restore**: Export your entire setup as a timestamped JSON file and restore it on any Mac at any time (with automatic safety backups before import).
 - **🎨 Rich Icon Options**:
   - **SF Symbols**: Choose from curated Apple SF Symbols or type any custom symbol name.
   - **Emojis**: Pick any emoji to visually distinguish categories.
@@ -41,9 +54,9 @@ Built natively in Swift with SwiftUI & AppKit — no external dependencies, zero
 - **🎯 Menu Bar Customization**:
   - Set your preferred menu bar icon (SF Symbol, Emoji, or custom icon).
   - Native status bar persistence: hold `⌘ (Command)` and drag to reorder its position among other menu bar icons.
-- **🚀 Launch at Login**: Option to automatically start MenuLauncher upon system login via macOS `SMAppService`.
+- **🚀 Launch at Login**: Automatically start MenuLauncher upon system login via native macOS `SMAppService`.
 - **⌨️ Keyboard Shortcuts**:
-  - `⌘ ,` Open Settings & Groups window
+  - `⌘ ,` Open Groups & Settings window
   - `⌘ Q` Quit MenuLauncher
 
 ---
@@ -56,26 +69,37 @@ Built natively in Swift with SwiftUI & AppKit — no external dependencies, zero
 
 ---
 
-## 📦 Building and Running
+## 📥 Download & Installation
 
-You can compile and build `MenuLauncher.app` directly from source with the provided build script:
+### Option 1: Download Pre-built Release (Recommended)
+
+1. Download the latest **`MenuLauncher-v2.0.0-macOS-universal.zip`** from the [**Releases**](https://github.com/unalut/macBar/releases/latest) page.
+2. Unzip the archive and drag **`MenuLauncher.app`** into your `/Applications` folder.
+3. **First Launch (macOS Gatekeeper Note)**: Because MenuLauncher is a free, open-source project signed ad-hoc without a paid Apple Developer ID certificate, macOS may show an *"unidentified developer"* prompt on first launch. To open it:
+   - **Right-click** (or Control-click) `MenuLauncher.app` in `/Applications` and select **Open**, or
+   - Run the following command once in Terminal to clear the quarantine attribute:
+     ```bash
+     xattr -cr /Applications/MenuLauncher.app
+     ```
+
+### Option 2: Build from Source
+
+You can compile and package `MenuLauncher.app` directly from source with the included build script:
 
 ```bash
 # Clone the repository
-git clone git@github.com:unalut/macBar.git
+git clone https://github.com/unalut/macBar.git
 cd macBar
 
-# Compile and package the Universal binary
+# Compile and package the Universal binary (arm64 + x86_64)
 ./build.sh
 
-# Or compile for native host architecture
+# Or compile for your native host architecture only
 ./build.sh native
 
 # Launch MenuLauncher
 open MenuLauncher.app
 ```
-
-The build script uses `swiftc` to compile all source files into a standalone `.app` bundle, sets up the `Info.plist`, copies resources, and applies ad-hoc codesigning.
 
 ---
 
@@ -86,6 +110,8 @@ MenuLauncher persists user configurations and group definitions in JSON format u
 ```
 ~/Library/Application Support/MenuLauncher/config.json
 ```
+
+You can also export and import configurations anytime via **Settings → Menu Bar & General → Backup**.
 
 ---
 
