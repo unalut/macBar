@@ -121,6 +121,16 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history and release notes.
 
 ---
 
+## 💖 Support & Sponsorship
+
+If any of my projects save you time or make your workflow better, consider supporting their development and maintenance as much as you want...
+
+[**Sponsor @unalut on GitHub Sponsors**](https://github.com/sponsors/unalut)
+
+You can also support the project by starring the repository, reporting bugs, or submitting PRs! Thanks in advance :)
+
+---
+
 ## 👨‍💻 Author & Credits
 
 Developed with ❤️ by **Utku Ünal**  
